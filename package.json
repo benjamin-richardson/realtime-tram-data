@@ -1,0 +1,14 @@
+{
+  "name": "realtime-tram-data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Next citybound trams (routes 3 & 67) from Inkerman St / St Kilda Rd, via the Victorian GTFS Realtime feed",
+  "scripts": {
+    "start": "node server.js",
+    "probe": "node scripts/probe.mjs"
+  },
+  "dependencies": {
+    "gtfs-realtime-bindings": "^1.1.1"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+.env
+.DS_Store
+
+# Large static GTFS schedule data — downloaded separately, not committed
+gtfs.zip
+gtfs/
