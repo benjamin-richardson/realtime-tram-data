@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Next trams · Inkerman St</title>
+  <style>
+    :root { --bg: #0e1116; --card: #1a1f29; --muted: #8b97a8; --text: #f3f6fb; --line: #2a313d; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+      display: flex; justify-content: center; padding: 24px 16px;
+    }
+    main { width: 100%; max-width: 460px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .stop { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
+    .status { color: var(--muted); font-size: .78rem; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 10px;
+    }
+    .route {
+      flex: none; width: 44px; height: 44px; border-radius: 10px;
+      display: grid; place-items: center; font-weight: 700; font-size: 1.2rem;
+    }
+    .dest { flex: 1; min-width: 0; }
+    .dest .to { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dest .sched { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+    .eta { flex: none; text-align: right; }
+    .eta .min { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+    .eta .unit { color: var(--muted); font-size: .72rem; }
+    .live { color: #36d399; } .scheduled { color: var(--muted); }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .dot.live { background: #36d399; } .dot.scheduled { background: var(--muted); }
+    .empty, .error { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: var(--muted); }
+    .error { color: #f87272; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Next trams</h1>
+      <span class="status" id="status">Loading…</span>
+    </header>
+    <p class="stop" id="stop"></p>
+    <ul id="list"></ul>
+    <div class="empty" id="empty" hidden>No trams in the next couple of hours.</div>
+    <div class="error" id="error" hidden></div>
+  </main>
+
+  <script>
+    const ROUTE_STYLE = {
+      "3":  { bg: "#8DC8E8", fg: "#000" },
+      "67": { bg: "#956C58", fg: "#fff" },
+    };
+    const $ = (id) => document.getElementById(id);
+    const fmtClock = (epochSec) =>
+      new Date(epochSec * 1000).toLocaleTimeString("en-AU",
+        { hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" });
+
+    function render(data) {
+      $("error").hidden = true;
+      $("stop").textContent = data.stop?.name ? `${data.stop.name} → city` : "";
+      const list = $("list");
+      list.innerHTML = "";
+      $("empty").hidden = data.departures.length > 0;
+
+      for (const d of data.departures) {
+        const s = ROUTE_STYLE[d.route] || { bg: "#444", fg: "#fff" };
+        const li = document.createElement("li");
+        const eta = d.etaMinutes <= 0 ? "now" : d.etaMinutes;
+        const lateTxt = d.live && d.delaySeconds
+          ? ` · ${d.delaySeconds > 0 ? "+" : ""}${Math.round(d.delaySeconds / 60)} min`
+          : "";
+        li.innerHTML = `
+          <span class="route" style="background:${s.bg};color:${s.fg}">${d.route}</span>
+          <span class="dest">
+            <div class="to">${d.headsign}</div>
+            <div class="sched">
+              <span class="dot ${d.live ? "live" : "scheduled"}"></span>
+              ${d.live ? "live" : "scheduled"} · ${fmtClock(d.predicted)}${lateTxt}
+            </div>
+          </span>
+          <span class="eta">
+            <div class="min">${eta}</div>
+            <div class="unit">${eta === "now" ? "" : "min"}</div>
+          </span>`;
+        list.appendChild(li);
+      }
+      $("status").textContent = "Updated " + fmtClock(data.generatedAt);
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch("/api/departures");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        render(data);
+      } catch (err) {
+        $("error").hidden = false;
+        $("error").textContent = "Couldn’t load departures: " + err.message;
+        $("status").textContent = "Offline";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 20000);
+  </script>
+</body>
+</html>

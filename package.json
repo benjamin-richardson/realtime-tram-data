@@ -6,6 +6,7 @@
   "description": "Next citybound trams (routes 3 & 67) from Inkerman St / St Kilda Rd, via the Victorian GTFS Realtime feed",
   "scripts": {
     "start": "node server.js",
+    "build:data": "unzip -o gtfs/3/google_transit.zip -d /tmp/tramgtfs >/dev/null && node scripts/build-data.mjs /tmp/tramgtfs",
     "probe": "node scripts/probe.mjs"
   },
   "dependencies": {
