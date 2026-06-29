@@ -109,6 +109,22 @@ all, we fall back to the pure schedule and mark the row **scheduled** rather tha
 The server then filters to future departures, sorts by predicted time, and returns the
 next five.
 
+### Confidence — how fresh is the reading?
+
+A propagated delay is only as trustworthy as how recently it was measured. So each
+departure also carries:
+
+- **`anchorStopsBack`** — how many stops back the real reading is (our stop's sequence
+  minus the anchor's). `null` when we only had data from *ahead* of our stop (the weak
+  fallback case).
+- **`confidence`** — a coarse label derived from it: `high` (≤3 stops back), `medium`
+  (≤10), `low` (further back, or the ahead-only fallback), and `scheduled` when there is no
+  live data at all.
+
+The frontend uses this to colour the status dot (green / amber / red / grey) and to **dim
+low-confidence rows**, so a tram whose last reading was 2 stops away reads as more solid
+than one last seen 20 stops back at its terminus.
+
 ---
 
 ## Running it locally

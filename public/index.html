@@ -37,7 +37,13 @@
     .eta .min { font-size: 1.5rem; font-weight: 700; line-height: 1; }
     .eta .unit { color: #8b97a8; font-size: .72rem; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-    .dot.live { background: #36d399; } .dot.scheduled { background: #8b97a8; }
+    /* Dot colour = confidence in the live prediction (how recent the real reading is). */
+    .dot.high { background: #36d399; }       /* fresh: <=3 stops back */
+    .dot.medium { background: #f5a623; }      /* <=10 stops back */
+    .dot.low { background: #e0586a; }         /* far back, or only data from ahead */
+    .dot.scheduled { background: #8b97a8; }   /* no live data at all */
+    /* Dim rows we're least sure about so the eye trusts the fresh ones. */
+    li.conf-low { opacity: .55; }
     .empty, .error { background: #1a1f29; border: 1px solid #2a313d; border-radius: 12px; padding: 18px; color: #8b97a8; }
     .error { color: #f87272; }
   </style>
@@ -98,17 +104,30 @@
           var mins = Math.round(d.delaySeconds / 60);
           lateTxt = " · " + (d.delaySeconds > 0 ? "+" : "") + mins + " min";
         }
-        var liveClass = d.live ? "live" : "scheduled";
         var liveWord = d.live ? "live" : "scheduled";
+        var confClass = d.confidence || (d.live ? "low" : "scheduled");
+
+        // Confidence text: how far back the real reading is.
+        var backTxt = "";
+        if (d.live) {
+          if (d.anchorStopsBack == null) {
+            backTxt = " · approx";
+          } else if (d.anchorStopsBack === 0) {
+            backTxt = " · at stop";
+          } else {
+            backTxt = " · " + d.anchorStopsBack + (d.anchorStopsBack === 1 ? " stop back" : " stops back");
+          }
+        }
 
         var li = document.createElement("li");
+        li.className = "conf-" + confClass;
         li.innerHTML =
           '<span class="route" style="background:' + s.bg + ';color:' + s.fg + '">' + d.route + '</span>' +
           '<span class="dest">' +
             '<div class="to">' + d.headsign + '</div>' +
             '<div class="sched">' +
-              '<span class="dot ' + liveClass + '"></span>' +
-              liveWord + ' · ' + fmtClock(d.predicted) + lateTxt +
+              '<span class="dot ' + confClass + '"></span>' +
+              liveWord + ' · ' + fmtClock(d.predicted) + lateTxt + backTxt +
             '</div>' +
           '</span>' +
           '<span class="eta">' +
