@@ -3,40 +3,42 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Next trams · Inkerman St</title>
+  <title>Next trams &middot; Inkerman St</title>
   <style>
-    :root { --bg: #0e1116; --card: #1a1f29; --muted: #8b97a8; --text: #f3f6fb; --line: #2a313d; }
+    /* Literal colours (no CSS custom properties — unsupported on very old Safari).
+       bg #0e1116  card #1a1f29  muted #8b97a8  text #f3f6fb  line #2a313d */
     * { box-sizing: border-box; }
     body {
       margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+      background: #0e1116; color: #f3f6fb; -webkit-font-smoothing: antialiased;
       display: flex; justify-content: center; padding: 24px 16px;
     }
     main { width: 100%; max-width: 460px; }
     header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
     h1 { font-size: 1.15rem; margin: 0; }
-    .stop { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
-    .status { color: var(--muted); font-size: .78rem; }
+    .stop { color: #8b97a8; font-size: .9rem; margin: 0 0 18px; }
+    .status { color: #8b97a8; font-size: .78rem; }
     ul { list-style: none; margin: 0; padding: 0; }
     li {
-      display: flex; align-items: center; gap: 14px;
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+      display: flex; align-items: center;
+      background: #1a1f29; border: 1px solid #2a313d; border-radius: 12px;
       padding: 14px 16px; margin-bottom: 10px;
     }
+    /* Spacing via margins instead of the flexbox gap property (unsupported on old Safari). */
     .route {
-      flex: none; width: 44px; height: 44px; border-radius: 10px;
-      display: grid; place-items: center; font-weight: 700; font-size: 1.2rem;
+      flex: none; width: 44px; height: 44px; border-radius: 10px; margin-right: 14px;
+      display: flex; align-items: center; justify-content: center; /* not grid: no grid on old Safari */
+      font-weight: 700; font-size: 1.2rem;
     }
     .dest { flex: 1; min-width: 0; }
     .dest .to { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dest .sched { color: var(--muted); font-size: .8rem; margin-top: 2px; }
-    .eta { flex: none; text-align: right; }
+    .dest .sched { color: #8b97a8; font-size: .8rem; margin-top: 2px; }
+    .eta { flex: none; text-align: right; margin-left: 14px; }
     .eta .min { font-size: 1.5rem; font-weight: 700; line-height: 1; }
-    .eta .unit { color: var(--muted); font-size: .72rem; }
-    .live { color: #36d399; } .scheduled { color: var(--muted); }
+    .eta .unit { color: #8b97a8; font-size: .72rem; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-    .dot.live { background: #36d399; } .dot.scheduled { background: var(--muted); }
-    .empty, .error { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: var(--muted); }
+    .dot.live { background: #36d399; } .dot.scheduled { background: #8b97a8; }
+    .empty, .error { background: #1a1f29; border: 1px solid #2a313d; border-radius: 12px; padding: 18px; color: #8b97a8; }
     .error { color: #f87272; }
   </style>
 </head>
@@ -44,7 +46,7 @@
   <main>
     <header>
       <h1>Next trams</h1>
-      <span class="status" id="status">Loading…</span>
+      <span class="status" id="status">Loading...</span>
     </header>
     <p class="stop" id="stop"></p>
     <ul id="list"></ul>
@@ -53,58 +55,92 @@
   </main>
 
   <script>
-    const ROUTE_STYLE = {
+    /* Deliberately written in old-style (ES5) JavaScript so it runs on very old browsers
+       (e.g. an iPad 2 on iOS 9 / Safari 9): no arrow functions, no template literals, no
+       block-scoped declarations, classic XHR for requests, and no Intl date APIs.
+       Clock times are formatted from the device's own local time. */
+    var ROUTE_STYLE = {
       "3":  { bg: "#8DC8E8", fg: "#000" },
-      "67": { bg: "#956C58", fg: "#fff" },
+      "67": { bg: "#956C58", fg: "#fff" }
     };
-    const $ = (id) => document.getElementById(id);
-    const fmtClock = (epochSec) =>
-      new Date(epochSec * 1000).toLocaleTimeString("en-AU",
-        { hour: "numeric", minute: "2-digit", timeZone: "Australia/Melbourne" });
 
-    function render(data) {
-      $("error").hidden = true;
-      $("stop").textContent = data.stop?.name ? `${data.stop.name} → city` : "";
-      const list = $("list");
-      list.innerHTML = "";
-      $("empty").hidden = data.departures.length > 0;
+    function byId(id) { return document.getElementById(id); }
 
-      for (const d of data.departures) {
-        const s = ROUTE_STYLE[d.route] || { bg: "#444", fg: "#fff" };
-        const li = document.createElement("li");
-        const eta = d.etaMinutes <= 0 ? "now" : d.etaMinutes;
-        const lateTxt = d.live && d.delaySeconds
-          ? ` · ${d.delaySeconds > 0 ? "+" : ""}${Math.round(d.delaySeconds / 60)} min`
-          : "";
-        li.innerHTML = `
-          <span class="route" style="background:${s.bg};color:${s.fg}">${d.route}</span>
-          <span class="dest">
-            <div class="to">${d.headsign}</div>
-            <div class="sched">
-              <span class="dot ${d.live ? "live" : "scheduled"}"></span>
-              ${d.live ? "live" : "scheduled"} · ${fmtClock(d.predicted)}${lateTxt}
-            </div>
-          </span>
-          <span class="eta">
-            <div class="min">${eta}</div>
-            <div class="unit">${eta === "now" ? "" : "min"}</div>
-          </span>`;
-        list.appendChild(li);
-      }
-      $("status").textContent = "Updated " + fmtClock(data.generatedAt);
+    /* Epoch seconds -> "h:mm am/pm" using the device's local clock (set to Melbourne). */
+    function fmtClock(epochSec) {
+      var d = new Date(epochSec * 1000);
+      var h = d.getHours();
+      var m = d.getMinutes();
+      var ampm = h >= 12 ? "pm" : "am";
+      h = h % 12;
+      if (h === 0) { h = 12; }
+      var mm = m < 10 ? "0" + m : "" + m;
+      return h + ":" + mm + " " + ampm;
     }
 
-    async function refresh() {
-      try {
-        const res = await fetch("/api/departures");
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.statusText);
-        render(data);
-      } catch (err) {
-        $("error").hidden = false;
-        $("error").textContent = "Couldn’t load departures: " + err.message;
-        $("status").textContent = "Offline";
+    function render(data) {
+      byId("error").hidden = true;
+      var stopName = data.stop && data.stop.name ? data.stop.name + " → city" : "";
+      byId("stop").textContent = stopName;
+
+      var list = byId("list");
+      list.innerHTML = "";
+      byId("empty").hidden = data.departures.length > 0;
+
+      for (var i = 0; i < data.departures.length; i++) {
+        var d = data.departures[i];
+        var s = ROUTE_STYLE[d.route] || { bg: "#444", fg: "#fff" };
+        var isNow = d.etaMinutes <= 0;
+        var eta = isNow ? "now" : d.etaMinutes;
+
+        var lateTxt = "";
+        if (d.live && d.delaySeconds) {
+          var mins = Math.round(d.delaySeconds / 60);
+          lateTxt = " · " + (d.delaySeconds > 0 ? "+" : "") + mins + " min";
+        }
+        var liveClass = d.live ? "live" : "scheduled";
+        var liveWord = d.live ? "live" : "scheduled";
+
+        var li = document.createElement("li");
+        li.innerHTML =
+          '<span class="route" style="background:' + s.bg + ';color:' + s.fg + '">' + d.route + '</span>' +
+          '<span class="dest">' +
+            '<div class="to">' + d.headsign + '</div>' +
+            '<div class="sched">' +
+              '<span class="dot ' + liveClass + '"></span>' +
+              liveWord + ' · ' + fmtClock(d.predicted) + lateTxt +
+            '</div>' +
+          '</span>' +
+          '<span class="eta">' +
+            '<div class="min">' + eta + '</div>' +
+            '<div class="unit">' + (isNow ? "" : "min") + '</div>' +
+          '</span>';
+        list.appendChild(li);
       }
+      byId("status").textContent = "Updated " + fmtClock(data.generatedAt);
+    }
+
+    function showError(msg) {
+      byId("error").hidden = false;
+      byId("error").textContent = msg;
+      byId("status").textContent = "Offline";
+    }
+
+    function refresh() {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "/api/departures", true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) { return; }
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+        if (xhr.status === 200 && data && data.departures) {
+          render(data);
+        } else {
+          showError("Couldn't load departures" + (data && data.error ? ": " + data.error : ""));
+        }
+      };
+      xhr.onerror = function () { showError("Couldn't load departures (network error)"); };
+      xhr.send();
     }
 
     refresh();
